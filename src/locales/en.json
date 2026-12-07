@@ -1,0 +1,47 @@
+{
+  "app": { "name": "Chat" },
+  "common": { "loading": "Loading…", "retry": "Retry", "cancel": "Cancel", "save": "Save", "saved": "Saved", "back": "Back" },
+  "auth": {
+    "login": "Sign in", "register": "Create account", "email": "Email", "password": "Password",
+    "username": "Username", "displayName": "Display name",
+    "usernameHint": "3–20 characters: letters, digits, underscore",
+    "noAccount": "No account yet?", "haveAccount": "Already have an account?", "logout": "Sign out",
+    "welcome": "Private, real-time messaging"
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "permission-denied": "You don't have permission to do that.",
+    "unavailable": "Connection problem. Your changes will sync when you're back online.",
+    "auth/invalid-credential": "Incorrect email or password.",
+    "auth/wrong-password": "Incorrect email or password.",
+    "auth/user-not-found": "Incorrect email or password.",
+    "auth/email-already-in-use": "This email is already registered.",
+    "auth/weak-password": "Password must be at least 6 characters.",
+    "auth/invalid-email": "Invalid email address.",
+    "auth/too-many-requests": "Too many attempts. Try again later.",
+    "auth/network-request-failed": "Network error. Check your connection.",
+    "username-taken": "This username is already taken.",
+    "username-invalid": "Username must be 3–20 characters: letters, digits or underscore.",
+    "name-required": "Please enter a display name."
+  },
+  "chats": {
+    "search": "Search by username", "noChats": "No conversations yet. Search for a username to start.",
+    "noResults": "No users found.", "select": "Select a conversation", "selectHint": "Pick a chat or search for someone.",
+    "typeMessage": "Type a message", "send": "Send", "loadOlder": "Load older messages", "empty": "No messages yet. Say hi!",
+    "you": "You", "online": "Online", "offline": "Offline", "lastSeen": "Last seen {{time}}",
+    "status": { "sending": "Sending", "sent": "Sent", "delivered": "Delivered", "read": "Read" },
+    "unreadCount_one": "{{count}} unread message", "unreadCount_other": "{{count}} unread messages"
+  },
+  "time": { "now": "just now" },
+  "notifications": {
+    "title": "Notifications", "none": "No notifications", "markAll": "Mark all as read",
+    "newFrom": "New message from {{name}}",
+    "enable": "Enable push notifications", "enableDesc": "Get notified of new messages even when the app is in the background.",
+    "enabled": "Push notifications are on", "blocked": "Notifications are blocked in your browser settings.",
+    "unsupported": "This browser doesn't support push notifications.", "failed": "Couldn't enable notifications."
+  },
+  "settings": {
+    "title": "Settings", "profile": "Profile", "language": "Language", "appearance": "Appearance",
+    "theme": "Theme", "light": "Light", "dark": "Dark", "accent": "Accent color", "customAccent": "Custom"
+  }
+}

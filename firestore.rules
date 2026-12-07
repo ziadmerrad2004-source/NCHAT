@@ -1,0 +1,118 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function otherOf(parts) { return parts[0] == me() ? parts[1] : parts[0]; }
+
+    // ---------- usernames (uniqueness registry) ----------
+    match /usernames/{name} {
+      allow get: if true;               // needed to check availability before sign-up
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == me()
+        && name.matches('^[a-z0-9_]{3,20}$')
+        && getAfter(/databases/$(database)/documents/users/$(me())).data.usernameLower == name;
+      allow update, delete: if false;
+    }
+
+    // ---------- users ----------
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && uid == me()
+        && request.resource.data.keys().hasOnly(
+             ['uid','username','usernameLower','displayName','photoURL','language','theme','accent','online','lastSeen','createdAt'])
+        && request.resource.data.uid == me()
+        && request.resource.data.usernameLower.matches('^[a-z0-9_]{3,20}$')
+        && request.resource.data.username.lower() == request.resource.data.usernameLower
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 1 && request.resource.data.displayName.size() <= 50
+        && request.resource.data.language in ['ar','en'];
+      allow update: if signedIn() && uid == me()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['uid','username','usernameLower','createdAt'])
+        && request.resource.data.displayName.size() >= 1 && request.resource.data.displayName.size() <= 50
+        && request.resource.data.language in ['ar','en']
+        && (!('theme' in request.resource.data) || request.resource.data.theme in ['light','dark'])
+        && (!('accent' in request.resource.data) || request.resource.data.accent.matches('^#[0-9a-fA-F]{6}$'));
+      allow delete: if false;
+
+      // FCM tokens: private to the owner (Cloud Functions use the Admin SDK)
+      match /private/{doc} {
+        allow read, write: if signedIn() && uid == me()
+          && (request.method == 'delete' || request.resource.data.keys().hasOnly(['tokens']));
+      }
+
+      // In-app notifications: created only by Cloud Functions
+      match /notifications/{nid} {
+        allow read: if signedIn() && uid == me();
+        allow update: if signedIn() && uid == me()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+        allow delete: if signedIn() && uid == me();
+        allow create: if false;
+      }
+    }
+
+    // ---------- chats ----------
+    match /chats/{chatId} {
+      allow read: if signedIn() && me() in resource.data.participants;
+
+      // create (first message of a conversation)
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['participants','lastMessage','unread','updatedAt'])
+        && request.resource.data.participants.size() == 2
+        && request.resource.data.participants[0] < request.resource.data.participants[1]
+        && chatId == request.resource.data.participants[0] + '_' + request.resource.data.participants[1]
+        && me() in request.resource.data.participants
+        && request.resource.data.lastMessage.senderId == me()
+        && request.resource.data.unread[me()] == 0
+        && request.resource.data.unread[otherOf(request.resource.data.participants)] == 1;
+
+      allow update: if signedIn() && me() in resource.data.participants
+        && request.resource.data.participants == resource.data.participants
+        && (
+          // (a) sending a message: bump the other user's counter by exactly 1
+          ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage','unread','updatedAt'])
+            && request.resource.data.lastMessage.senderId == me()
+            && request.resource.data.unread[me()] == 0
+            && request.resource.data.unread[otherOf(resource.data.participants)]
+               == resource.data.unread[otherOf(resource.data.participants)] + 1 )
+          ||
+          // (b) opening the conversation: reset only my own counter
+          ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unread'])
+            && request.resource.data.unread[otherOf(resource.data.participants)]
+               == resource.data.unread[otherOf(resource.data.participants)]
+            && request.resource.data.unread[me()] == 0 )
+        );
+      allow delete: if false;
+
+      match /messages/{mid} {
+        allow read: if signedIn() && me() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['senderId','recipientId','text','createdAt','status'])
+          && request.resource.data.senderId == me()
+          && request.resource.data.recipientId != me()
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 2000
+          && request.resource.data.status == 'sent'
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.recipientId in getAfter(/databases/$(database)/documents/chats/$(chatId)).data.participants
+          && me() in getAfter(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+
+        // read receipts: only the recipient, only the status field, only forward
+        allow update: if signedIn() && resource.data.recipientId == me()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && ( (resource.data.status == 'sent' && request.resource.data.status in ['delivered','read'])
+            || (resource.data.status == 'delivered' && request.resource.data.status == 'read') );
+        allow delete: if false;
+      }
+    }
+
+    // collection-group query for "delivered" receipts
+    match /{path=**}/messages/{mid} {
+      allow read: if signedIn() && (resource.data.recipientId == me() || resource.data.senderId == me());
+    }
+  }
+}
