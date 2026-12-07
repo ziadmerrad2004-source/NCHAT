@@ -1,6 +1,7 @@
 name: Import chat app source
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - "chat-app-source.zip"
